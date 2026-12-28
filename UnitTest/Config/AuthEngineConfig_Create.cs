@@ -63,6 +63,47 @@ public class AuthEngineConfig_Create
     }
 
     [Fact]
+    public void Keeps_the_audience_of_the_service()
+    {
+        var config = AuthEngineConfig.Create(
+            Logto(),
+            HandoffConfig.Default,
+            TokenLifetimeConfig.Default,
+            "home_landscape",
+            "  https://api.test.invalid  ");
+
+        config.Get().Audience.Should().Be("https://api.test.invalid");
+    }
+
+    [Fact]
+    public void Takes_the_issuer_as_audience_when_none_is_given()
+    {
+        var config = AuthEngineConfig.Create(
+            Logto(),
+            HandoffConfig.Default,
+            TokenLifetimeConfig.Default,
+            "home_landscape");
+
+        config.Get().Audience.Should().Be("https://idp.test.invalid/oidc");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Rejects_a_blank_audience(string? audience)
+    {
+        var config = AuthEngineConfig.Create(
+            Logto(),
+            HandoffConfig.Default,
+            TokenLifetimeConfig.Default,
+            "home_landscape",
+            audience);
+
+        config.GetFailure().Field.Should().Be("audience");
+    }
+
+    [Fact]
     public void Rejects_a_missing_logto_block()
     {
         var config = AuthEngineConfig.Create(

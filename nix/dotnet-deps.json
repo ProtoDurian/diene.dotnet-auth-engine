@@ -30,9 +30,49 @@
     "hash": "sha256-Z4xpdABb5MUIGD/N/GlfTeAW946Y1zgXGEqq8xLwrL0="
   },
   {
+    "pname": "BouncyCastle.Cryptography",
+    "version": "2.7.0",
+    "hash": "sha256-8JH/zKtNA5k+Zgus4ndlmnne4JcvVNfx9L1G1oCWYkE="
+  },
+  {
     "pname": "coverlet.msbuild",
     "version": "6.0.4",
     "hash": "sha256-HAMarJnbFQY0Y6KvjNC7rOHrR3bRLCdPGvOa1I7Do8Q="
+  },
+  {
+    "pname": "Docker.DotNet.Enhanced",
+    "version": "4.3.3",
+    "hash": "sha256-exj6aYIWg9cjCetZGCaDodsJrcXkWm5Y6iSGxhNqzPY="
+  },
+  {
+    "pname": "Docker.DotNet.Enhanced.Handler.Abstractions",
+    "version": "4.3.3",
+    "hash": "sha256-KGdihyrr9RaORtvQftpoQGwO8YNJ1IQG5xTP3DhuqlY="
+  },
+  {
+    "pname": "Docker.DotNet.Enhanced.LegacyHttp",
+    "version": "4.3.3",
+    "hash": "sha256-01WmNaZnqELBNiPkmUyyr1q0WR6H4MLp03hVB8JXeKU="
+  },
+  {
+    "pname": "Docker.DotNet.Enhanced.NativeHttp",
+    "version": "4.3.3",
+    "hash": "sha256-aF284t6SxYukJV6nZv1cf8xN8MU3dJwsqEihMquGspY="
+  },
+  {
+    "pname": "Docker.DotNet.Enhanced.NPipe",
+    "version": "4.3.3",
+    "hash": "sha256-Iul+k7gx7gc3IpER7XNcluHAF6c5rqIrxNuTTLGW+lE="
+  },
+  {
+    "pname": "Docker.DotNet.Enhanced.Unix",
+    "version": "4.3.3",
+    "hash": "sha256-tepnue4RacnpGEQ0jgQi2RZdTCXLTspOejykv7GClGI="
+  },
+  {
+    "pname": "Docker.DotNet.Enhanced.X509",
+    "version": "4.3.3",
+    "hash": "sha256-NUUG9kPWWlasZoLdTwj4edvFhp/o4qVjHqiMOmxXuVs="
   },
   {
     "pname": "FluentAssertions",
@@ -61,8 +101,8 @@
   },
   {
     "pname": "Microsoft.Bcl.Cryptography",
-    "version": "10.0.2",
-    "hash": "sha256-+OYtcWsd1qZcEXadYeA4t6+pyADg1APQCxpKUtP002M="
+    "version": "10.0.16",
+    "hash": "sha256-lAKHXw65+4xKMUsz9p5ARt1HH7FjpoaaWUjl+awR2Xs="
   },
   {
     "pname": "Microsoft.CodeCoverage",
@@ -75,9 +115,19 @@
     "hash": "sha256-75KzEGWjbRELczJpCiJub+ltNUMMbz5A/1KQU+5dgP8="
   },
   {
+    "pname": "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "version": "8.0.2",
+    "hash": "sha256-UfLfEQAkXxDaVPC7foE/J3FVEXd31Pu6uQIhTic3JgY="
+  },
+  {
     "pname": "Microsoft.Extensions.Logging.Abstractions",
     "version": "8.0.0",
     "hash": "sha256-Jmddjeg8U5S+iBTwRlVAVLeIHxc4yrrNgqVMOB7EjM4="
+  },
+  {
+    "pname": "Microsoft.Extensions.Logging.Abstractions",
+    "version": "8.0.3",
+    "hash": "sha256-5MSY1aEwUbRXehSPHYw0cBZyFcUH4jkgabddxhMiu3Q="
   },
   {
     "pname": "Microsoft.IdentityModel.Abstractions",
@@ -165,6 +215,16 @@
     "hash": "sha256-hy/BieY4qxBWVVsDqqOPaLy1QobiIapkbrESm6v2PHc="
   },
   {
+    "pname": "SharpZipLib",
+    "version": "1.4.2",
+    "hash": "sha256-/giVqikworG2XKqfN9uLyjUSXr35zBuZ2FX2r8X/WUY="
+  },
+  {
+    "pname": "SSH.NET",
+    "version": "2026.0.0",
+    "hash": "sha256-slFd5haCEZj1z1Uw9eoZiRJzC741BO9Mau4ApmH+ysI="
+  },
+  {
     "pname": "System.Configuration.ConfigurationManager",
     "version": "6.0.0",
     "hash": "sha256-fPV668Cfi+8pNWrvGAarF4fewdPVEDwlJWvJk0y+Cms="
@@ -193,6 +253,11 @@
     "pname": "System.Windows.Extensions",
     "version": "6.0.0",
     "hash": "sha256-N+qg1E6FDJ9A9L50wmVt3xPQV8ZxlG1xeXgFuxO+yfM="
+  },
+  {
+    "pname": "Testcontainers",
+    "version": "4.16.0",
+    "hash": "sha256-yrjNsyWoIpZGyvoy8jDetO84ExJuJoOhA6r9epahzko="
   },
   {
     "pname": "xunit.analyzers",

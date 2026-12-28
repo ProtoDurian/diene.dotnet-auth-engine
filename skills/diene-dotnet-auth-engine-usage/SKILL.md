@@ -82,9 +82,14 @@ Build config through the `Create` factories and check the failure. They return
 the offending field by name:
 
 ```csharp
-var config = AuthEngineConfig.Create(logto, handoff, TokenLifetimeConfig.Default, "home_landscape");
+var config = AuthEngineConfig.Create(
+    logto, handoff, TokenLifetimeConfig.Default, "home_landscape", "https://api.example.com");
 if (config.IsFailure(out var error)) throw new InvalidOperationException(error.ToString());
 ```
+
+The last value is the audience of this service: the resource indicator under which it is
+registered in Logto. The mint and session endpoints accept only tokens for that audience, so
+always pass it. Without it they expect the issuer as audience.
 
 Never construct configuration by bypassing the factories. Validation is where a
 non-canonical endpoint or a traversal-carrying mount path gets rejected.
@@ -133,6 +138,11 @@ var token = await cache.GetAsync(resource, scopes);
 Ask for a token per use. Do not cache the returned `TokenResponse` yourself or
 compare expiry by hand — `TokenCache` renews inside the skew so a token never
 expires mid-flight, and it collapses a concurrent burst into one acquisition.
+
+`ICredentialClient.RevokeUserSessionsAsync` ends every session of a person and revokes every
+grant, so no refresh token of that person works any more. An access token that is already out
+stays valid until it expires. One session that cannot be ended does not stop
+the others; the call returns that failure, so call it again. It needs Logto 1.38 or newer.
 
 **Call `Clear()` after revoking a user's sessions.** Otherwise a revoked session
 keeps being served from cache until its tokens age out.

@@ -84,7 +84,7 @@ public static class AuthEngineEndpoints
 
         var token = ReadBearer(context.Request) ?? throw AuthProblems.MalformedToken().ToException();
         var guarded = await guard
-            .GuardAsync(token, settings.Logto.Issuer, [], context.RequestAborted)
+            .GuardAsync(token, settings.Audience, [], context.RequestAborted)
             .ConfigureAwait(false);
         if (guarded.IsFailure(out var guardFailure)) throw guardFailure.ToException();
 
@@ -162,7 +162,7 @@ public static class AuthEngineEndpoints
         var token = ReadBearer(context.Request) ?? throw AuthProblems.MalformedToken().ToException();
 
         var outcome = await guard
-            .GuardAsync(token, settings.Logto.Issuer, [], context.RequestAborted)
+            .GuardAsync(token, settings.Audience, [], context.RequestAborted)
             .ConfigureAwait(false);
 
         if (outcome.IsFailure(out var problem)) throw problem.ToException();
