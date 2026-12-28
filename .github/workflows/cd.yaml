@@ -6,11 +6,27 @@ on:
   push:
     tags:
       - v*.*.*
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        type: string
+        default: v1.2.0
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/cd.yaml
+      - .github/workflows/⚡reusable-publish.yaml
+      - scripts/ci/release-assets.sh
+      - scripts/ci/release-consumer.sh
 
 jobs:
   publish:
-    name: Publish to NuGet
+    name: GitHub release packages
     permissions:
-      contents: read
+      contents: write
     uses: ./.github/workflows/⚡reusable-publish.yaml
+    with:
+      tag: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || 'v1.2.0' }}
+      upload: ${{ github.event_name != 'pull_request' }}
     secrets: inherit
