@@ -90,10 +90,9 @@ full Logto management seam. `AtomiCloud.Diene.AuthEngine.TestHelper` provides
 the identity-provider, token, management, deferred-store, and per-backend
 onboarding fakes consumers must stand in for.
 
-```bash
-dotnet add package AtomiCloud.Diene.AuthEngine
-dotnet add package AtomiCloud.Diene.AuthEngine.TestHelper
-```
+- Download both `.nupkg` files and `SHA256SUMS` from [v1.2.0](https://github.com/ProtoDurian/diene.dotnet-auth-engine/releases/tag/v1.2.0) into `.nuget/auth-engine` (no login).
+- Verify with `(cd .nuget/auth-engine && sha256sum --check SHA256SUMS)`; reference `AtomiCloud.Diene.AuthEngine` and optional `.TestHelper` at `1.2.0`.
+- Locally and in CI, run `dotnet restore --source .nuget/auth-engine --source https://api.nuget.org/v3/index.json`; version `1.2.0` is not published on nuget.org.
 
 ### Enable the module
 

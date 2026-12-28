@@ -4,23 +4,64 @@ name: ⚡ Reusable Publish
 
 on:
   workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      upload:
+        type: boolean
+        default: true
     secrets:
       NUGET_API_KEY:
-        required: true
+        required: false
 
 jobs:
   publish:
-    name: Publish to NuGet
+    name: GitHub release packages
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    concurrency:
+      group: release-packages-${{ inputs.tag }}
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      NUGET_PUBLISHING: paused
     steps:
       - uses: AtomiCloud/actions.setup-nix@v3
         with:
           namespacelabs: 'false'
           attic: 'false'
-      - uses: AtomiCloud/actions.cache-nuget@v1
+      - name: Preserve publication scripts before checking out the tag
+        run: |
+          cp scripts/ci/release-assets.sh "$RUNNER_TEMP/release-assets.sh"
+          cp scripts/ci/release-consumer.sh "$RUNNER_TEMP/release-consumer.sh"
+      - name: Check out the release tag
+        run: |
+          git fetch origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          git checkout --detach "refs/tags/$RELEASE_TAG"
+      - name: Pack and validate the tag
+        run: nix develop .#cd -c bash "$RUNNER_TEMP/release-assets.sh"
+      - uses: actions/upload-artifact@v4
         with:
-          namespacelabs: 'false'
-      - name: Publish library packages
+          name: release-packages-${{ github.run_id }}
+          path: |
+            artifacts/github-release/*.nupkg
+            artifacts/github-release/SHA256SUMS
+      - name: Attach packages to the existing GitHub release
+        if: inputs.upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release upload "$RELEASE_TAG" artifacts/github-release/*.nupkg \
+            artifacts/github-release/SHA256SUMS --repo "$GITHUB_REPOSITORY"
+      - name: Fresh consumer downloads without a login
+        if: inputs.upload
+        run: env -u GH_TOKEN -u GITHUB_TOKEN nix develop .#cd -c bash "$RUNNER_TEMP/release-consumer.sh"
+      - name: Publish library packages on nuget.org (paused)
+        if: env.NUGET_PUBLISHING == 'enabled'
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: nix develop .#cd -c ./scripts/ci/publish.sh
+      - name: NuGet publication status
+        if: always() && env.NUGET_PUBLISHING != 'enabled'
+        run: echo 'not published on nuget.org'
