@@ -126,6 +126,7 @@ public sealed class LogtoCredentialClient : ICredentialClient
             ["client_id"] = management.ClientId,
             ["client_secret"] = management.ClientSecret,
             ["resource"] = management.Resource,
+            ["scope"] = "all",
         };
 
         var token = await this.PostFormAsync(this.TokenEndpoint(), form, cancellationToken)
@@ -139,21 +140,30 @@ public sealed class LogtoCredentialClient : ICredentialClient
             return Result.Err<Unit, IDomainProblem>(AuthProblems.MalformedToken());
         }
 
-        var revoke = new Uri(
-            management.Endpoint,
-            $"api/users/{Uri.EscapeDataString(userId)}/sessions");
-
-        using var request = new HttpRequestMessage(HttpMethod.Delete, revoke);
-        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
-            "Bearer",
-            accessToken);
+        var user = new Uri(management.Endpoint, $"api/users/{Uri.EscapeDataString(userId)}/");
 
         try
         {
-            using var response = await this._http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            return response.IsSuccessStatusCode
-                ? Result.Ok<Unit, IDomainProblem>(new Unit())
-                : Result.Err<Unit, IDomainProblem>(FromStatus(response.StatusCode));
+            // A session takes its own grants along, also those of Logto's built-in apps, which the
+            // list of grants leaves out. A grant can outlive its session, so the rest follows after,
+            // when no session is left that could give a new one.
+            var sessions = await this
+                .RevokeEachAsync(
+                    new Uri(user, "sessions"),
+                    accessToken,
+                    found => found.Sessions?.Select(session => session.Payload.Uid),
+                    "?revokeGrantsTarget=all",
+                    cancellationToken)
+                .ConfigureAwait(false);
+            var grants = await this
+                .RevokeEachAsync(
+                    new Uri(user, "grants"),
+                    accessToken,
+                    found => found.Grants?.Select(grant => grant.Id),
+                    string.Empty,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return sessions.IsFailure() ? sessions : grants;
         }
         catch (HttpRequestException)
         {
@@ -163,6 +173,69 @@ public sealed class LogtoCredentialClient : ICredentialClient
         {
             return Result.Err<Unit, IDomainProblem>(AuthProblems.IdentityProviderUnreachable());
         }
+    }
+
+    /// <summary>
+    /// Logto has no route that ends all of them at once, only a list and one delete for each.
+    /// One that is gone by the time of its delete is what the caller asked for, not a failure.
+    /// One that cannot be ended does not keep the others alive: the rest is tried, then the first
+    /// failure is returned.
+    /// </summary>
+    private async Task<Result<Unit, IDomainProblem>> RevokeEachAsync(
+        Uri list,
+        string accessToken,
+        Func<UserAuthorizations, IEnumerable<string>?> ids,
+        string query,
+        CancellationToken cancellationToken)
+    {
+        using var listed = await this
+            .SendAsync(HttpMethod.Get, list, accessToken, cancellationToken)
+            .ConfigureAwait(false);
+        if (!listed.IsSuccessStatusCode) return Result.Err<Unit, IDomainProblem>(FromStatus(listed.StatusCode));
+
+        IEnumerable<string>? all;
+        try
+        {
+            var found = await listed.Content
+                .ReadFromJsonAsync<UserAuthorizations>(cancellationToken)
+                .ConfigureAwait(false);
+            all = found is null ? null : ids(found);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            all = null;
+        }
+
+        if (all is null) return Result.Err<Unit, IDomainProblem>(AuthProblems.MalformedToken());
+
+        IDomainProblem? first = null;
+        foreach (var id in all)
+        {
+            using var revoked = await this
+                .SendAsync(
+                    HttpMethod.Delete,
+                    new Uri($"{list.AbsoluteUri}/{Uri.EscapeDataString(id)}{query}"),
+                    accessToken,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!revoked.IsSuccessStatusCode && revoked.StatusCode != System.Net.HttpStatusCode.NotFound)
+                first ??= FromStatus(revoked.StatusCode);
+        }
+
+        return first is null
+            ? Result.Ok<Unit, IDomainProblem>(new Unit())
+            : Result.Err<Unit, IDomainProblem>(first);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method,
+        Uri uri,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, uri);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        return await this._http.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     private Uri TokenEndpoint() => new(this._config.Logto.Endpoint, "oidc/token");
@@ -246,4 +319,18 @@ public sealed class LogtoCredentialClient : ICredentialClient
         [JsonPropertyName("token_type")]
         public string? TokenType { get; init; }
     }
+
+    // The answers of the two lists. Each has only its own property.
+    private sealed record UserAuthorizations(
+        [property: JsonPropertyName("grants")] IReadOnlyList<UserGrant>? Grants,
+        [property: JsonPropertyName("sessions")] IReadOnlyList<UserSession>? Sessions);
+
+    private sealed record UserGrant(
+        [property: JsonPropertyName("id")] [property: JsonRequired] string Id);
+
+    private sealed record UserSession(
+        [property: JsonPropertyName("payload")] [property: JsonRequired] UserSessionPayload Payload);
+
+    private sealed record UserSessionPayload(
+        [property: JsonPropertyName("uid")] [property: JsonRequired] string Uid);
 }

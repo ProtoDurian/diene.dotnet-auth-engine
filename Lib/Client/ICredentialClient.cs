@@ -26,7 +26,9 @@ public interface ICredentialClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Revokes every session for a user through the Logto Management API.
+    /// Revokes every session and every grant of a user through the Logto Management API, so no
+    /// refresh token of that user works any more. An access token that was already issued stays
+    /// valid until it expires. Needs Logto 1.38 or newer.
     /// </summary>
     Task<Result<Unit, IDomainProblem>> RevokeUserSessionsAsync(
         string userId,

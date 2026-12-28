@@ -61,7 +61,9 @@ detail:
 - refresh tokens live **14 days** and **rotate** — each refresh issues a new one,
   so replaying a retired token is what lets the IdP detect theft
 - apps **re-mint on open**, so a fresh session always starts with a fresh token
-- `revokeUserSessions` clears sessions through the Logto Management API
+- `revokeUserSessions` ends every session and revokes every grant of a user through
+  the Logto Management API; an access token that is already out lives on until it
+  expires. Logto has these routes since version 1.38
 
 `TokenCache` renews _inside_ the expiry skew rather than after expiry, so a
 request never carries a token that dies in flight. Concurrent callers collapse
@@ -77,7 +79,9 @@ waiting.
 
 The enable-able endpoint module maps its entire HTTP surface through one
 `MapAtomiAuthEngine(config)` call. The configured mount defaults to
-`/app-handoff`; it is not hardcoded:
+`/app-handoff`; it is not hardcoded. The mint and the session route accept a token
+only when its audience is `AuthEngineConfig.Audience`, the resource indicator of the
+service:
 
 | Route                 | Purpose                                                             |
 | --------------------- | ------------------------------------------------------------------- |

@@ -114,27 +114,85 @@ public class LogtoCredentialClient_RefreshAndRevoke
     }
 
     [Fact]
-    public async Task Revoke_acquires_a_management_token_then_deletes_the_sessions()
+    public async Task Revoke_acquires_a_management_token_then_deletes_every_session_and_grant()
     {
         var (client, handler, http) = Build();
         using var _ = http;
         handler.RespondJson(HttpStatusCode.OK, """{"access_token":"mgmt-1","expires_in":600}""");
+        handler.RespondJson(HttpStatusCode.OK, """{"sessions":[{"payload":{"uid":"session-1"}}]}""");
+        handler.RespondStatus(HttpStatusCode.NoContent);
+        handler.RespondJson(HttpStatusCode.OK, """{"grants":[{"id":"grant-1"},{"id":"grant/2"}]}""");
+        handler.RespondStatus(HttpStatusCode.NoContent);
         handler.RespondStatus(HttpStatusCode.NoContent);
 
         var outcome = await client.RevokeUserSessionsAsync("user-9", TestContext.Current.CancellationToken);
 
         outcome.IsSuccess().Should().BeTrue();
-        handler.Requests.Should().HaveCount(2);
 
         var tokenBody = handler.CapturedBodies[0];
         tokenBody.Should().Contain("client_id=management-client");
         tokenBody.Should().Contain("grant_type=client_credentials");
+        tokenBody.Should().Contain("scope=all");
 
-        var revoke = handler.Requests[1];
-        revoke.Method.Should().Be(HttpMethod.Delete);
-        revoke.RequestUri!.AbsoluteUri.Should().Be("https://idp.test.invalid/api/users/user-9/sessions");
-        revoke.Headers.Authorization!.Scheme.Should().Be("Bearer");
-        revoke.Headers.Authorization.Parameter.Should().Be("mgmt-1");
+        var management = handler.Requests.Skip(1).ToList();
+        management.Select(request => $"{request.Method} {request.RequestUri!.AbsoluteUri}").Should().Equal(
+            "GET https://idp.test.invalid/api/users/user-9/sessions",
+            "DELETE https://idp.test.invalid/api/users/user-9/sessions/session-1?revokeGrantsTarget=all",
+            "GET https://idp.test.invalid/api/users/user-9/grants",
+            "DELETE https://idp.test.invalid/api/users/user-9/grants/grant-1",
+            "DELETE https://idp.test.invalid/api/users/user-9/grants/grant%2F2");
+        management.Should().OnlyContain(request =>
+            request.Headers.Authorization!.Scheme == "Bearer" && request.Headers.Authorization.Parameter == "mgmt-1");
+    }
+
+    [Fact]
+    public async Task Revoke_takes_a_session_that_ended_meanwhile_as_done()
+    {
+        var (client, handler, http) = Build();
+        using var _ = http;
+        handler.RespondJson(HttpStatusCode.OK, """{"access_token":"mgmt-1","expires_in":600}""");
+        handler.RespondJson(HttpStatusCode.OK, """{"sessions":[{"payload":{"uid":"gone"}},{"payload":{"uid":"there"}}]}""");
+        handler.RespondStatus(HttpStatusCode.NotFound);
+        handler.RespondStatus(HttpStatusCode.NoContent);
+        handler.RespondJson(HttpStatusCode.OK, """{"grants":[]}""");
+
+        var outcome = await client.RevokeUserSessionsAsync("user-9", TestContext.Current.CancellationToken);
+
+        outcome.IsSuccess().Should().BeTrue();
+        handler.Requests.Should().HaveCount(5);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("""{"sessions":[{}]}""")]
+    [InlineData("not json")]
+    public async Task Revoke_refuses_a_list_that_it_cannot_read(string answer)
+    {
+        // An unreadable list must not pass as an empty one: nothing would be revoked.
+        var (client, handler, http) = Build();
+        using var _ = http;
+        handler.RespondJson(HttpStatusCode.OK, """{"access_token":"mgmt-1","expires_in":600}""");
+        handler.RespondJson(HttpStatusCode.OK, answer);
+        handler.RespondJson(HttpStatusCode.OK, """{"grants":[]}""");
+
+        var outcome = await client.RevokeUserSessionsAsync("user-9", TestContext.Current.CancellationToken);
+
+        outcome.GetFailure().Detail.Should().Contain("missing or malformed");
+    }
+
+    [Fact]
+    public async Task Revoke_reports_a_failed_list()
+    {
+        var (client, handler, http) = Build();
+        using var _ = http;
+        handler.RespondJson(HttpStatusCode.OK, """{"access_token":"mgmt-1","expires_in":600}""");
+        handler.RespondStatus(HttpStatusCode.InternalServerError);
+        handler.RespondJson(HttpStatusCode.OK, """{"grants":[]}""");
+
+        var outcome = await client.RevokeUserSessionsAsync("user-9", TestContext.Current.CancellationToken);
+
+        outcome.GetFailure().Detail.Should().Contain("500");
     }
 
     [Fact]
@@ -144,12 +202,14 @@ public class LogtoCredentialClient_RefreshAndRevoke
         var (client, handler, http) = Build();
         using var _ = http;
         handler.RespondJson(HttpStatusCode.OK, """{"access_token":"mgmt-1","expires_in":600}""");
-        handler.RespondStatus(HttpStatusCode.NoContent);
+        handler.RespondJson(HttpStatusCode.OK, """{"sessions":[]}""");
+        handler.RespondJson(HttpStatusCode.OK, """{"grants":[]}""");
 
         await client.RevokeUserSessionsAsync("a/../b", TestContext.Current.CancellationToken);
 
-        handler.Requests[1].RequestUri!.AbsoluteUri
-            .Should().Be("https://idp.test.invalid/api/users/a%2F..%2Fb/sessions");
+        handler.Requests.Skip(1).Select(request => request.RequestUri!.AbsoluteUri).Should().Equal(
+            "https://idp.test.invalid/api/users/a%2F..%2Fb/sessions",
+            "https://idp.test.invalid/api/users/a%2F..%2Fb/grants");
     }
 
     [Theory]
@@ -197,11 +257,19 @@ public class LogtoCredentialClient_RefreshAndRevoke
         var (client, handler, http) = Build();
         using var _ = http;
         handler.RespondJson(HttpStatusCode.OK, """{"access_token":"mgmt-1","expires_in":600}""");
-        handler.RespondStatus(HttpStatusCode.NotFound);
+        handler.RespondJson(HttpStatusCode.OK, """{"sessions":[{"payload":{"uid":"session-1"}},{"payload":{"uid":"session-2"}}]}""");
+        handler.RespondStatus(HttpStatusCode.BadGateway);
+        handler.RespondStatus(HttpStatusCode.NoContent);
+        handler.RespondJson(HttpStatusCode.OK, """{"grants":[{"id":"grant-1"},{"id":"grant-2"}]}""");
+        handler.RespondStatus(HttpStatusCode.InternalServerError);
+        handler.RespondStatus(HttpStatusCode.NoContent);
 
         var outcome = await client.RevokeUserSessionsAsync("user-9", TestContext.Current.CancellationToken);
 
-        outcome.GetFailure().Detail.Should().Contain("404");
+        outcome.GetFailure().Detail.Should().Contain("502");
+        handler.Requests.Select(request => request.RequestUri!.Segments[^1]).Should().Equal(
+            ["token", "sessions", "session-1", "session-2", "grants", "grant-1", "grant-2"],
+            "one that cannot be ended may not keep the others alive");
     }
 
     [Fact]

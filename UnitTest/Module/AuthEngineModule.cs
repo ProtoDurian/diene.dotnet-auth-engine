@@ -132,7 +132,7 @@ public class AuthEngineModule
 
         var token = issuer.MintValidFor(
             AuthEngineFixture.Subject,
-            config.Logto.Issuer,
+            config.Audience,
             AuthEngineFixture.Now,
             TimeSpan.FromMinutes(10),
             ["notes:read"]);
@@ -145,6 +145,27 @@ public class AuthEngineModule
         view.Subject.Should().Be(AuthEngineFixture.Subject);
         view.Scopes.Should().BeEquivalentTo(["notes:read"]);
         view.ExpiresAt.Should().Be(AuthEngineFixture.Now.AddMinutes(10));
+    }
+
+    [Fact]
+    public async Task Session_endpoint_refuses_a_token_for_another_audience()
+    {
+        using var issuer = AuthEngineFixture.NewIssuer();
+        var config = AuthEngineFixture.Config();
+        var guard = new AuthGuard(AuthEngineFixture.Validator(issuer, AuthEngineFixture.Clock(), config));
+        var token = issuer.MintValidFor(
+            AuthEngineFixture.Subject,
+            config.Logto.Issuer,
+            AuthEngineFixture.Now,
+            TimeSpan.FromMinutes(10));
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Authorization = $"Bearer {token}";
+
+        var exception = await FluentActions
+            .Awaiting(() => AuthEngineEndpoints.HandleSessionAsync(context, guard, config))
+            .Should().ThrowAsync<DomainProblemException>();
+
+        exception.Which.Problem.Detail.Should().Contain("not issued for this resource");
     }
 
     [Fact]
@@ -171,7 +192,7 @@ public class AuthEngineModule
 
         var token = issuer.MintValidFor(
             AuthEngineFixture.Subject,
-            config.Logto.Issuer,
+            config.Audience,
             AuthEngineFixture.Now,
             TimeSpan.FromMinutes(10));
 

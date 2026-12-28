@@ -32,7 +32,7 @@ public class AuthEngineEndpoints_Deferred
         var context = JsonContext("{}");
         context.Request.Headers.Authorization = $"Bearer {issuer.MintValidFor(
             AuthEngineFixture.Subject,
-            config.Logto.Issuer,
+            config.Audience,
             AuthEngineFixture.Now,
             TimeSpan.FromMinutes(10),
             extraClaims: new Dictionary<string, object> { ["email"] = "owner@example.invalid" })}";
@@ -273,7 +273,7 @@ public class AuthEngineEndpoints_Deferred
     private static string Token(TestTokenIssuer issuer, AuthEngineConfig config, bool includeEmail) =>
         issuer.MintValidFor(
             AuthEngineFixture.Subject,
-            config.Logto.Issuer,
+            config.Audience,
             AuthEngineFixture.Now,
             TimeSpan.FromMinutes(10),
             extraClaims: includeEmail

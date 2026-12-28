@@ -37,7 +37,8 @@ internal static class AuthEngineFixture
             logto,
             HandoffConfig.Default,
             TokenLifetimeConfig.Default,
-            homeClaim).Get();
+            homeClaim,
+            Audience).Get();
     }
 
     internal static TestTokenIssuer NewIssuer() => new(Issuer);
