@@ -6,6 +6,6 @@ set -euo pipefail
 ./scripts/ci/setup.sh
 rm -f .git/hooks/*
 [ -d node_modules ] && find node_modules -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-sg release -c atomi_release.yaml -i npm
+releaser release -c atomi_release.yaml
 
 echo "✅ Release complete"
