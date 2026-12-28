@@ -16,6 +16,7 @@ namespace AtomiCloud.DotnetBase.IntTest.Logto;
 /// management API, an app and people who can sign in to it. A fake cannot show that a route or a
 /// claim is the one that Logto really has.
 /// </summary>
+// ReSharper disable once ClassNeverInstantiated.Global
 public sealed class LogtoServer : IAsyncLifetime
 {
     /// <summary>The resource indicator of the service under test.</summary>

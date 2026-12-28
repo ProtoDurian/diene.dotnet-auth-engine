@@ -325,12 +325,15 @@ public sealed class LogtoCredentialClient : ICredentialClient
         [property: JsonPropertyName("grants")] IReadOnlyList<UserGrant>? Grants,
         [property: JsonPropertyName("sessions")] IReadOnlyList<UserSession>? Sessions);
 
+    // ReSharper disable once ClassNeverInstantiated.Local
     private sealed record UserGrant(
         [property: JsonPropertyName("id")] [property: JsonRequired] string Id);
 
+    // ReSharper disable once ClassNeverInstantiated.Local
     private sealed record UserSession(
         [property: JsonPropertyName("payload")] [property: JsonRequired] UserSessionPayload Payload);
 
+    // ReSharper disable once ClassNeverInstantiated.Local
     private sealed record UserSessionPayload(
         [property: JsonPropertyName("uid")] [property: JsonRequired] string Uid);
 }
